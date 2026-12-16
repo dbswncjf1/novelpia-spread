@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Novelpia 2-Page Spread (Fold)
 // @namespace    https://novelpia.com/
-// @version      2.2.0
+// @version      2.2.1
 // @description  노벨피아 뷰어를 넓은 화면(폴드 펼침 등)에서 책처럼 2단 펼침면으로 보여주고, 종이를 넘기듯 페이지를 넘깁니다.
 // @match        https://novelpia.com/viewer/*
 // @run-at       document-idle
@@ -209,7 +209,8 @@
     const r = box.getBoundingClientRect();
     Object.assign(spine.style, {
       left: (r.left + box.clientWidth / 2 - 30) + 'px', width: '60px',
-      top: (r.top + Math.max(0, top)) + 'px', height: h + 'px',
+      // 위아래 여백까지 포함해 화면 위에서 아래까지 이어지게
+      top: r.top + 'px', height: box.clientHeight + 'px',
     });
   }
 
