@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Novelpia 2-Page Spread (Fold)
 // @namespace    https://novelpia.com/
-// @version      2.1.0
+// @version      2.2.0
 // @description  노벨피아 뷰어를 넓은 화면(폴드 펼침 등)에서 책처럼 2단 펼침면으로 보여주고, 종이를 넘기듯 페이지를 넘깁니다.
 // @match        https://novelpia.com/viewer/*
 // @run-at       document-idle
@@ -26,7 +26,8 @@
     flip: true,             // 종이 넘김 효과 (false면 단순 슬라이드)
     flipMs: 650,            // 한 장 넘어가는 시간(ms)
     commitRatio: 0.28,      // 드래그로 이만큼 이상 넘기면 손을 떼도 넘어감
-    fullscreenButton: true, // ⛶ 전체화면 버튼 표시 (주소창·하단 바 숨김)
+    fullscreenButton: true, // 전체화면 버튼 표시 (주소창·하단 바 숨김)
+    fsTopGap: 56,           // 전체화면일 때 위쪽 여백(px) — 전면 카메라를 피해 본문을 아래로
   };
   const FS_KEY = 'np2p_fs';   // '1' 이면 다음 화로 넘어가도 첫 탭에 전체화면 복귀
   const LS_KEY = 'np2p_mode'; // 'auto' | 'on' | 'off'
@@ -50,6 +51,7 @@
       touch-action: pinch-zoom;
       overscroll-behavior: contain;
     }
+    html.np2p.np2p-fs #novel_box { padding-top: var(--np2p-top) !important; }
     html.np2p #novel_text {
       height: var(--np2p-h) !important;
       column-count: 2;
@@ -107,7 +109,8 @@
       background: rgba(0,0,0,.45); color: #fff; pointer-events: auto;
       user-select: none; opacity: .75; cursor: pointer;
     }
-    #np2p-fs { font-size: 14px; padding: 4px 8px; }
+    #np2p-fs { padding: 3px 7px; line-height: 0; }
+    #np2p-fs svg { width: 16px; height: 16px; display: block; }
     #np2p-ind.end { background: rgba(60,110,220,.8); opacity: 1; }
   `;
   document.head.appendChild(style);
@@ -134,7 +137,15 @@
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
   const fsBtn = document.createElement('div');
   fsBtn.id = 'np2p-fs';
-  const fsLabel = () => { fsBtn.textContent = fsEl() ? '🗗' : '⛶'; fsBtn.title = fsEl() ? '전체화면 끄기' : '전체화면'; };
+  const ICON_FS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  const ICON_EXIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+  const fsLabel = () => {
+    const on = !!fsEl();
+    fsBtn.innerHTML = on ? ICON_EXIT : ICON_FS;
+    fsBtn.title = on ? '전체화면 끄기' : '전체화면';
+    root.classList.toggle('np2p-fs', on);
+    root.style.setProperty('--np2p-top', CFG.fsTopGap + 'px');
+  };
   function enterFs() {
     const r = root.requestFullscreen ? root.requestFullscreen({ navigationUI: 'hide' })
       : root.webkitRequestFullscreen ? root.webkitRequestFullscreen() : null;
