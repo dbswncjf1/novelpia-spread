@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Novelpia 2-Page Spread (Fold)
 // @namespace    https://novelpia.com/
-// @version      2.2.1
+// @version      2.3.0
 // @description  노벨피아 뷰어를 넓은 화면(폴드 펼침 등)에서 책처럼 2단 펼침면으로 보여주고, 종이를 넘기듯 페이지를 넘깁니다.
 // @match        https://novelpia.com/viewer/*
 // @run-at       document-idle
@@ -27,6 +27,8 @@
     flipMs: 650,            // 한 장 넘어가는 시간(ms)
     commitRatio: 0.28,      // 드래그로 이만큼 이상 넘기면 손을 떼도 넘어감
     fullscreenButton: true, // 전체화면 버튼 표시 (주소창·하단 바 숨김)
+    volumeKeys: true,       // 음량 버튼으로 페이지 넘김 (브라우저가 키 이벤트를 넘겨줄 때만 동작)
+    volumeInvert: false,    // true면 음량+ = 다음, 음량- = 이전 (기본은 음량- = 다음)
     fsTopGap: 56,           // 전체화면일 때 위쪽 여백(px) — 전면 카메라를 피해 본문을 아래로
   };
   const FS_KEY = 'np2p_fs';   // '1' 이면 다음 화로 넘어가도 첫 탭에 전체화면 복귀
@@ -510,7 +512,29 @@
     d > 0 ? next() : prev();
   }, { passive: false, capture: true });
 
+  // 음량 버튼: Chrome 계열은 keyCode 174/175, Firefox 는 182/183, key 이름은 AudioVolumeDown/Up
+  const volDir = (e) => {
+    const k = e.key, c = e.keyCode;
+    if (k === 'AudioVolumeDown' || k === 'VolumeDown' || c === 174 || c === 182) return CFG.volumeInvert ? -1 : 1;
+    if (k === 'AudioVolumeUp' || k === 'VolumeUp' || c === 175 || c === 183) return CFG.volumeInvert ? 1 : -1;
+    return 0;
+  };
+  let volLock = 0;
+  const onVolKey = (e) => {
+    if (!active || !CFG.volumeKeys) return false;
+    const d = volDir(e);
+    if (!d) return false;
+    e.preventDefault(); e.stopPropagation(); // 소리 크기는 바뀌지 않게
+    if (e.type === 'keydown') {
+      const now = Date.now();
+      if (now >= volLock) { volLock = now + 280; d > 0 ? next() : prev(); } // 꾹 누르면 연속 넘김
+    }
+    return true;
+  };
+  document.addEventListener('keyup', onVolKey, true);
+
   document.addEventListener('keydown', (e) => {
+    if (onVolKey(e)) return;
     if (!active || e.target.closest('input,textarea,[contenteditable]')) return;
     const k = e.key;
     if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(k)) { e.preventDefault(); e.stopPropagation(); next(); }
