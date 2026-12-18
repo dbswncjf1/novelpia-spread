@@ -410,13 +410,16 @@
       fr.addEventListener('load', () => {
         try {
           const w = fr.contentWindow;
+          if (w.location.href === 'about:blank') return;
           // 주소창/새로고침/북마크가 지금 보는 화와 맞도록 바깥 주소도 바꿔 둠
           history.replaceState(null, w.document.title, w.location.pathname + w.location.search);
           document.title = w.document.title;
           w.focus();
         } catch (_) {}
       });
+      fr.src = url;
       document.body.appendChild(fr);
+      return;
     }
     fr.src = url;
   }
@@ -600,7 +603,7 @@
 
   document.addEventListener('keydown', (e) => {
     if (onVolKey(e)) return;
-    if (!active || e.target.closest('input,textarea,[contenteditable]')) return;
+    if (!active || (e.target.closest && e.target.closest('input,textarea,[contenteditable]'))) return;
     const k = e.key;
     if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(k)) { e.preventDefault(); e.stopPropagation(); next(); }
     else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(k)) { e.preventDefault(); e.stopPropagation(); prev(); }
