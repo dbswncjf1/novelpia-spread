@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Novelpia 2-Page Spread (Fold)
 // @namespace    https://novelpia.com/
-// @version      2.3.0
+// @version      2.4.0
 // @description  노벨피아 뷰어를 넓은 화면(폴드 펼침 등)에서 책처럼 2단 펼침면으로 보여주고, 종이를 넘기듯 페이지를 넘깁니다.
 // @match        https://novelpia.com/viewer/*
 // @run-at       document-idle
@@ -42,6 +42,10 @@
 
   const $ = (id) => document.getElementById(id);
   const root = document.documentElement;
+  // 전체화면 상태로 다음 화를 볼 때는 바깥 페이지가 다음 화를 iframe 으로 띄움 (전체화면 유지용)
+  const topDoc = (() => { try { return window.top.document; } catch (_) { return document; } })();
+  const framed = topDoc !== document; // 바깥 페이지(호스트) 안의 iframe 에서 실행 중
+  let hosting = false;                // 이 페이지가 iframe 호스트 역할 중
 
   // ───── 스타일 ─────
   const style = document.createElement('style');
@@ -102,6 +106,12 @@
     .np2p-gloss { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
     .np2p-shadow { position: absolute; top: 0; pointer-events: none; opacity: 0; }
 
+    html.np2p-host body > *:not(#np2p-frame) { display: none !important; }
+    html.np2p-host, html.np2p-host body { overflow: hidden !important; }
+    #np2p-frame {
+      position: fixed; left: 0; top: 0; width: 100vw; height: 100vh;
+      border: 0; margin: 0; padding: 0; z-index: 2147483647; display: block;
+    }
     #np2p-ctl {
       position: fixed; z-index: 99999; right: 10px; bottom: 8px;
       display: flex; gap: 6px; align-items: center;
@@ -136,7 +146,8 @@
   document.body.appendChild(ctl);
 
   // ───── 전체화면 (윈도우 F11 같은 기능: 주소창·하단 바 숨김) ─────
-  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const fsEl = () => topDoc.fullscreenElement || topDoc.webkitFullscreenElement;
+  const fsRoot = topDoc.documentElement;
   const fsBtn = document.createElement('div');
   fsBtn.id = 'np2p-fs';
   const ICON_FS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
@@ -149,13 +160,13 @@
     root.style.setProperty('--np2p-top', CFG.fsTopGap + 'px');
   };
   function enterFs() {
-    const r = root.requestFullscreen ? root.requestFullscreen({ navigationUI: 'hide' })
-      : root.webkitRequestFullscreen ? root.webkitRequestFullscreen() : null;
+    const r = fsRoot.requestFullscreen ? fsRoot.requestFullscreen({ navigationUI: 'hide' })
+      : fsRoot.webkitRequestFullscreen ? fsRoot.webkitRequestFullscreen() : null;
     if (r && r.catch) r.catch(() => {});
   }
   function exitFs() {
-    const r = document.exitFullscreen ? document.exitFullscreen()
-      : document.webkitExitFullscreen ? document.webkitExitFullscreen() : null;
+    const r = topDoc.exitFullscreen ? topDoc.exitFullscreen()
+      : topDoc.webkitExitFullscreen ? topDoc.webkitExitFullscreen() : null;
     if (r && r.catch) r.catch(() => {});
   }
   fsBtn.addEventListener('click', (e) => {
@@ -171,8 +182,13 @@
     if (!fsEl() && !leaving && document.visibilityState === 'visible') localStorage.setItem(FS_KEY, '0');
     settle(); schedule();
   };
-  document.addEventListener('fullscreenchange', onFsChange);
-  document.addEventListener('webkitfullscreenchange', onFsChange);
+  topDoc.addEventListener('fullscreenchange', onFsChange);
+  topDoc.addEventListener('webkitfullscreenchange', onFsChange);
+  // iframe 안에서 실행 중이면, 다음 화로 바뀔 때 바깥 문서에 붙인 리스너 정리
+  if (framed) window.addEventListener('pagehide', () => {
+    topDoc.removeEventListener('fullscreenchange', onFsChange);
+    topDoc.removeEventListener('webkitfullscreenchange', onFsChange);
+  });
   // 다음 화로 이동하면 페이지가 새로 열리면서 전체화면이 풀림 → 첫 탭/스와이프 때 다시 켬
   // (브라우저 정책상 사용자 터치 없이는 전체화면을 켤 수 없음)
   const reEnter = () => {
@@ -181,7 +197,7 @@
   document.addEventListener('touchend', reEnter, { capture: true, passive: true });
   document.addEventListener('click', reEnter, true);
   fsLabel();
-  if (CFG.fullscreenButton && (root.requestFullscreen || root.webkitRequestFullscreen)) ctl.appendChild(fsBtn);
+  if (CFG.fullscreenButton && (fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen)) ctl.appendChild(fsBtn);
   ctl.appendChild(ind);
 
   function wantActive() {
@@ -366,6 +382,54 @@
     endFlip(f, f.target === null ? true : f.target === 1);
   }
 
+  // ───── 다음 화 (전체화면 유지) ─────
+  function nextEpisodeUrl(btn) {
+    const m = (btn.getAttribute('onclick') || '').match(/check_next_episode_link\(\s*(\d+)\s*\)/);
+    return m ? `/viewer/${m[1]}/` : null;
+  }
+  function goNextEpisode(btn) {
+    // 바깥 페이지에서 전체화면 중이면, 페이지를 다시 열지 않고 iframe 으로 다음 화를 띄움
+    if (!framed && fsEl()) {
+      const url = nextEpisodeUrl(btn);
+      if (url) return hostEpisode(url);
+    }
+    btn.click(); // iframe 안이면 iframe 만 다음 화로 바뀜 → 전체화면 유지
+  }
+  function hostEpisode(url) {
+    settle();
+    hosting = true;
+    active = false;
+    root.classList.remove('np2p');
+    root.classList.add('np2p-host');
+    let fr = $('np2p-frame');
+    if (!fr) {
+      fr = document.createElement('iframe');
+      fr.id = 'np2p-frame';
+      fr.setAttribute('allow', 'fullscreen');
+      fr.style.background = paperColor($('novel_box') || document.body);
+      fr.addEventListener('load', () => {
+        try {
+          const w = fr.contentWindow;
+          // 주소창/새로고침/북마크가 지금 보는 화와 맞도록 바깥 주소도 바꿔 둠
+          history.replaceState(null, w.document.title, w.location.pathname + w.location.search);
+          document.title = w.document.title;
+          w.focus();
+        } catch (_) {}
+      });
+      document.body.appendChild(fr);
+    }
+    fr.src = url;
+  }
+  // 사이트의 '다음화 보기' 버튼을 직접 눌러도 같은 방식으로
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest && e.target.closest('#next_epi_btn_bottom');
+    if (!btn || framed || hosting || !fsEl()) return;
+    const url = nextEpisodeUrl(btn);
+    if (!url) return;
+    e.preventDefault(); e.stopPropagation();
+    hostEpisode(url);
+  }, true);
+
   function turn(dir) {
     if (!active) return;
     settle();
@@ -374,7 +438,7 @@
       if (!CFG.nextEpisodeAtEnd) return;
       const btn = $('next_epi_btn_bottom');
       if (!btn) return;
-      if (endArmed) { endArmed = false; btn.click(); }
+      if (endArmed) { endArmed = false; goNextEpisode(btn); }
       else { endArmed = true; updateInd(); }
     } else {
       if (endArmed) { endArmed = false; updateInd(); return; }
@@ -394,6 +458,7 @@
 
   // ───── 모드 적용 ─────
   function apply(force) {
+    if (hosting) return;
     const box = $('novel_box');
     if (!box) return;
     settle();
