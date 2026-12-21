@@ -119,7 +119,7 @@
   #npf .body { padding: 12px 16px 40px; }
   #npf .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 10px; }
   #npf .card {
-    display: flex; gap: 12px; padding: 10px; background: #fff; border-radius: 12px;
+    display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: flex-start; gap: 12px; padding: 10px; background: #fff; border-radius: 12px;
     border: 1px solid #ebe8f4; text-decoration: none; color: inherit; min-width: 0;
   }
   #npf .card:hover { border-color: #b9b0f0; }
