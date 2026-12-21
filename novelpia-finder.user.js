@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Novelpia Finder
 // @namespace    https://novelpia.com/
-// @version      1.1.0
+// @version      1.2.0
 // @description  노벨피아 소설을 여러 태그(포함/제외)·완결 여부·회차 범위·유형·이용 연령으로 한 번에 찾는 파인더
 // @match        https://novelpia.com/*
 // @exclude      https://novelpia.com/viewer/*
@@ -57,19 +57,35 @@
   #npf * { box-sizing: border-box; }
   #npf .wrap {
     width: min(1080px, 100%); height: 100%; background: #f7f6fb;
-    display: flex; flex-direction: column; box-shadow: 0 0 40px rgba(0,0,0,.25);
+    box-shadow: 0 0 40px rgba(0,0,0,.25);
+    overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
   }
   #npf .head {
-    display: flex; align-items: center; gap: 10px; padding: 12px 16px;
+    display: flex; align-items: center; gap: 10px; padding: 10px 16px;
     background: #fff; border-bottom: 1px solid #e6e3f0;
+    position: sticky; top: 0; z-index: 2;
   }
-  #npf .head h2 { margin: 0; font-size: 17px; font-weight: 700; flex: 1; }
+  #npf .toggle {
+    border: 1px solid #d9d5e8; border-radius: 10px; background: #fff; padding: 6px 10px;
+    font-size: 13px; cursor: pointer; color: #3d31b0; white-space: nowrap;
+  }
+  #npf .summary { font-size: 12px; color: #6a6680; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #npf.collapsed .form { display: none; }
+  #npf:not(.collapsed) .summary { display: none; }
+  #npf .head h2 { margin: 0; font-size: 17px; font-weight: 700; white-space: nowrap; }
+  #npf:not(.collapsed) .head h2 { flex: 1; }
   #npf .x { border: 0; background: none; font-size: 26px; line-height: 1; cursor: pointer; color: #777; padding: 0 4px; }
   #npf .form {
     padding: 12px 16px; background: #fff; border-bottom: 1px solid #e6e3f0;
     display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px;
   }
-  @media (max-width: 640px) { #npf .form { grid-template-columns: 1fr; } }
+  @media (max-width: 640px) {
+    #npf .form { grid-template-columns: 1fr; gap: 8px; padding: 10px 12px; }
+    #npf .head { padding: 8px 12px; }
+    #npf .body { padding: 10px 10px 40px; }
+    #npf .list { grid-template-columns: 1fr; }
+    #npf .seg button { padding: 7px 10px; }
+  }
   #npf .field label.t { display: block; font-size: 12px; color: #6a6680; margin-bottom: 4px; font-weight: 600; }
   #npf .chips {
     display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
@@ -100,8 +116,8 @@
   }
   #npf .reset { border: 1px solid #d9d5e8; border-radius: 10px; background: #fff; padding: 9px 14px; cursor: pointer; font-size: 13px; }
   #npf .status { font-size: 13px; color: #6a6680; margin-left: auto; text-align: right; }
-  #npf .body { flex: 1; overflow-y: auto; padding: 12px 16px 40px; -webkit-overflow-scrolling: touch; }
-  #npf .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; }
+  #npf .body { padding: 12px 16px 40px; }
+  #npf .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 10px; }
   #npf .card {
     display: flex; gap: 12px; padding: 10px; background: #fff; border-radius: 12px;
     border: 1px solid #ebe8f4; text-decoration: none; color: inherit; min-width: 0;
@@ -142,7 +158,7 @@
   root.id = 'npf';
   root.innerHTML = `
     <div class="wrap">
-      <div class="head"><h2>노벨피아 파인더</h2><button class="x" title="닫기">×</button></div>
+      <div class="head"><h2>노벨피아 파인더</h2><div class="summary"></div><button class="toggle">조건 접기</button><button class="x" title="닫기">×</button></div>
       <div class="form">
         <div class="field">
           <label class="t">포함 태그 (모두 포함)</label>
@@ -200,7 +216,27 @@
   document.body.appendChild(root);
 
   const $ = (sel) => root.querySelector(sel);
-  const listEl = $('.list'), footEl = $('.foot'), statusEl = $('.status'), bodyEl = $('.body');
+  const listEl = $('.list'), footEl = $('.foot'), statusEl = $('.status'), bodyEl = $('.body'), wrapEl = $('.wrap');
+  const summaryEl = $('.summary'), toggleEl = $('.toggle');
+
+  // ───── 조건 접기/펼치기 (좁은 화면에서는 검색하면 자동으로 접힘) ─────
+  function summaryText() {
+    const p = [];
+    if (st.inc.length) p.push(st.inc.map((t) => '#' + t).join(' '));
+    if (st.exc.length) p.push('제외 ' + st.exc.join(','));
+    if (st.complete) p.push(st.complete === '1' ? '완결' : '연재중');
+    if (st.minBook || st.maxBook) p.push(`${st.minBook || 0}~${st.maxBook || ''}화`);
+    if (st.type) p.push(st.type === '1' ? 'PLUS' : '자유');
+    if (st.age) p.push({ '0': '전체이용가', '15': '15세', '19': '19세', no19: '19세 제외' }[st.age]);
+    return p.join(' · ');
+  }
+  function setCollapsed(on) {
+    root.classList.toggle('collapsed', on);
+    toggleEl.textContent = on ? '조건 수정' : '조건 접기';
+    summaryEl.textContent = summaryText();
+  }
+  toggleEl.onclick = () => { setCollapsed(!root.classList.contains('collapsed')); wrapEl.scrollTop = 0; };
+  const narrow = () => window.innerWidth < 700 || window.innerHeight < 700;
 
   // ───── 폼 ↔ 상태 ─────
   function renderChips(kind) {
@@ -311,7 +347,8 @@
     const id = ++runSeq;
     run = { id, page: 0, total: 0, done: false, seen: 0, shown: 0, buffer: [], ids: new Set() };
     listEl.innerHTML = ''; footEl.innerHTML = '';
-    bodyEl.scrollTop = 0;
+    if (narrow()) setCollapsed(true);
+    wrapEl.scrollTop = 0;
     await more();
   }
 
@@ -361,9 +398,9 @@
   }
 
   // 끝까지 스크롤하면 자동으로 더 불러오기
-  bodyEl.addEventListener('scroll', () => {
+  wrapEl.addEventListener('scroll', () => {
     if (!run || run.busy || (run.done && !run.buffer.length)) return;
-    if (bodyEl.scrollTop + bodyEl.clientHeight > bodyEl.scrollHeight - 300) more();
+    if (wrapEl.scrollTop + wrapEl.clientHeight > wrapEl.scrollHeight - 300) more();
   });
 
   function card(n) {
@@ -407,6 +444,7 @@
   // ───── 열기/닫기 ─────
   function open() {
     fillForm();
+    setCollapsed(false);
     root.classList.add('open');
     document.documentElement.style.overflow = 'hidden';
     if (!st.inc.length) setTimeout(() => $('.chips.inc input').focus(), 50);
