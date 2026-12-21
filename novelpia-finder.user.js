@@ -226,6 +226,10 @@
         st[kind].pop(); save(); renderChips(kind);
       }
     });
+    // 모바일 키보드는 한글 입력 중 스페이스/쉼표를 keydown 으로 안 보내는 경우가 많아서 input 에서도 처리
+    input.addEventListener('input', () => {
+      if (/[,\s]$/.test(input.value) && input.value.trim()) { addTag(kind, input.value); input.value = ''; }
+    });
     input.addEventListener('blur', () => { if (input.value.trim()) { addTag(kind, input.value); input.value = ''; } });
   });
   function segBind(cls, key) {
@@ -268,6 +272,7 @@
     const r = await fetch('/proc/novel?' + new URLSearchParams(apiParams(page)), { credentials: 'include' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
+    if (j.status && Number(j.status) !== 200) throw new Error(j.errmsg || ('status ' + j.status));
     return { list: j.list || [], total: Number(j.total_cnt) || 0 };
   }
 
@@ -282,6 +287,13 @@
   async function search() {
     const inp = root.querySelectorAll('.chips input');
     inp.forEach((i) => { if (i.value.trim()) { addTag(i.dataset.k, i.value); i.value = ''; } });
+    if (!st.inc.length) {
+      run = null;
+      listEl.innerHTML = '<div class="empty">노벨피아 검색은 키워드가 꼭 필요해서, 포함 태그를 하나 이상 넣어 주세요.</div>';
+      footEl.innerHTML = ''; statusEl.textContent = '';
+      $('.chips.inc input').focus();
+      return;
+    }
     const id = ++runSeq;
     run = { id, page: 0, total: 0, done: false, seen: 0, shown: 0, buffer: [], ids: new Set() };
     listEl.innerHTML = ''; footEl.innerHTML = '';
