@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Novelpia Finder
 // @namespace    https://novelpia.com/
-// @version      1.0.0
-// @description  노벨피아 소설을 여러 태그(포함/제외)·완결 여부·회차 범위·유형으로 한 번에 찾는 파인더
+// @version      1.1.0
+// @description  노벨피아 소설을 여러 태그(포함/제외)·완결 여부·회차 범위·유형·이용 연령으로 한 번에 찾는 파인더
 // @match        https://novelpia.com/*
 // @exclude      https://novelpia.com/viewer/*
 // @run-at       document-idle
@@ -23,7 +23,7 @@
 
   const DEFAULT = {
     inc: [], exc: [], exact: false,
-    complete: '', minBook: '', maxBook: '', type: '', sort: 'count_view',
+    complete: '', minBook: '', maxBook: '', type: '', age: '', sort: 'count_view',
   };
   let st = Object.assign({}, DEFAULT, load());
   function load() { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (_) { return {}; } }
@@ -118,6 +118,8 @@
   #npf .b.free { background: #f1f1f1; color: #666; }
   #npf .b.mono { background: #fff1dc; color: #b56a00; }
   #npf .b.adult { background: #ffe3e3; color: #c42b2b; }
+  #npf .b.teen { background: #fff4d6; color: #a86b00; }
+  #npf .seg { flex-wrap: wrap; }
   #npf .story { font-size: 12px; color: #555; line-height: 1.45; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   #npf .tags { display: flex; flex-wrap: wrap; gap: 4px; }
   #npf .tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #f3f2f8; color: #666; cursor: pointer; }
@@ -169,6 +171,12 @@
           <label class="t">유형</label>
           <div class="seg type">
             <button data-v="">전체</button><button data-v="1">PLUS</button><button data-v="2">자유</button>
+          </div>
+        </div>
+        <div class="field">
+          <label class="t">이용 연령</label>
+          <div class="seg age">
+            <button data-v="">전체</button><button data-v="0">전체이용가</button><button data-v="15">15세</button><button data-v="19">19세</button><button data-v="no19">19세 제외</button>
           </div>
         </div>
         <div class="field">
@@ -241,11 +249,12 @@
   }
   const paintComplete = segBind('complete', 'complete');
   const paintType = segBind('type', 'type');
+  const paintAge = segBind('age', 'age');
   const exactEl = $('.exact'), minEl = $('.minBook'), maxEl = $('.maxBook'), sortEl = $('.sort');
   function fillForm() {
     renderChips('inc'); renderChips('exc');
     exactEl.checked = !!st.exact; minEl.value = st.minBook; maxEl.value = st.maxBook; sortEl.value = st.sort;
-    paintComplete(); paintType();
+    paintComplete(); paintType(); paintAge();
   }
   exactEl.onchange = () => { st.exact = exactEl.checked; save(); };
   minEl.oninput = () => { st.minBook = minEl.value; save(); };
@@ -264,7 +273,7 @@
       cmd: 'novel_search', page, rows: ROWS,
       search_type: 'novel_genre', search_val: st.inc.join(' '),
       novel_type: st.type, start_count_book: st.minBook, end_count_book: st.maxBook,
-      novel_age: '', start_days: '', sort_col: st.sort, novel_genre: '',
+      novel_age: st.age === '19' ? 19 : '', start_days: '', sort_col: st.sort, novel_genre: '',
       block_out: 0, block_stop: 0, is_contest: 0, is_complete: st.complete, is_challenge: 0, list_display: 'list',
     };
   }
@@ -278,6 +287,11 @@
 
   // 서버가 못 거르는 조건(정확 일치, 제외 태그)은 여기서 거름
   function pass(n) {
+    const age = Number(n.novel_age) || 0;
+    if (st.age === '0' && age !== 0) return false;
+    if (st.age === '15' && age !== 15) return false;
+    if (st.age === '19' && age < 19) return false;
+    if (st.age === 'no19' && age >= 19) return false;
     const tags = (n.novel_genre_arr || []).map(norm);
     if (st.exact && !st.inc.every((t) => tags.includes(norm(t)))) return false;
     if (st.exc.some((t) => tags.some((g) => st.exact ? g === norm(t) : g.includes(norm(t))))) return false;
@@ -331,11 +345,15 @@
     r.shown += chunk.length;
     r.busy = false;
 
-    const filtered = st.exact || st.exc.length;
+    const filtered = st.exact || st.exc.length || ['0', '15', 'no19'].includes(st.age);
     statusEl.textContent = filtered
       ? `${r.shown.toLocaleString()}개 표시 · 서버 결과 ${r.total.toLocaleString()}개 중 ${r.seen.toLocaleString()}개 확인`
       : `${r.shown.toLocaleString()} / ${r.total.toLocaleString()}개`;
-    if (!r.shown && r.done) listEl.innerHTML = '<div class="empty">조건에 맞는 작품이 없어요.</div>';
+    if (!r.shown && r.done) {
+      listEl.innerHTML = st.age === '19' && !r.total
+        ? '<div class="empty">19세 작품은 성인 인증을 마친 계정으로 로그인해야 검색돼요.</div>'
+        : '<div class="empty">조건에 맞는 작품이 없어요.</div>';
+    }
     if (!r.done || r.buffer.length) {
       footEl.innerHTML = '<button class="more">더 보기</button>';
       footEl.querySelector('.more').onclick = more;
@@ -369,7 +387,7 @@
           <span class="b ${n.is_complete == 1 ? 'done">완결' : 'ing">연재중'}</span>
           <span class="b ${n.novel_type == 1 ? 'plus">PLUS' : 'free">자유'}</span>
           ${n.is_monopoly == 1 ? '<span class="b mono">독점</span>' : ''}
-          ${Number(n.novel_age) >= 19 ? '<span class="b adult">19</span>' : ''}
+          ${Number(n.novel_age) >= 19 ? '<span class="b adult">19</span>' : Number(n.novel_age) === 15 ? '<span class="b teen">15</span>' : ''}
           <span>${esc(n.writer_nick)}</span>
         </div>
         <div class="meta"><span>📖 ${Number(n.count_book).toLocaleString()}회차</span><span>👁 ${fmt(n.count_view)}</span><span>👍 ${fmt(n.count_good)}</span></div>
