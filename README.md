@@ -14,3 +14,21 @@ https://raw.githubusercontent.com/dbswncjf1/novelpia-spread/main/novelpia-spread
 
 ## 업데이트
 스크립트를 수정하면 `@version` 을 올려서 push. 설치된 Tampermonkey가 `@updateURL` 로 자동 업데이트합니다.
+
+---
+
+# Novelpia Finder
+
+노벨피아 소설을 조건으로 한 번에 찾는 파인더. 노벨피아 화면 왼쪽 아래 🔍 버튼(또는 `https://novelpia.com/#finder`)으로 엽니다. 뷰어 화면에서는 뜨지 않습니다.
+
+## 설치
+https://raw.githubusercontent.com/dbswncjf1/novelpia-spread/main/novelpia-finder.user.js
+
+## 조건
+- 포함 태그 여러 개 (모두 포함, 하나 이상 필수) / 제외 태그 여러 개
+- 태그 정확히 일치 (끄면 `판타지`가 `현대판타지`도 포함)
+- 연재 상태: 전체 / 완결 / 연재중
+- 회차 범위 (최소~최대), 유형 (PLUS / 자유)
+- 정렬: 조회 / 추천 / 회차 / 최근 업데이트 / 최신 작품
+- 결과 카드의 태그를 누르면 포함 태그에 추가 (PC에서 Alt+클릭은 제외 태그)
+- 마지막 조건은 저장되어 다음에 그대로 열림
