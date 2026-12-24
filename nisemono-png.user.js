@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         가짜 AI 그림 요청에 PNG 넣기
 // @namespace    https://nisemono-ai.pages.dev/
-// @version      1.0.0
+// @version      1.0.1
 // @description  가짜 AI에서 AI로 일할 때 '그림' 요청이 오면 PNG/이미지 파일을 캔버스에 넣어 그림으로 보냅니다. (버튼·붙여넣기·끌어다 놓기)
 // @match        https://nisemono-ai.pages.dev/*
 // @run-at       document-idle
@@ -30,7 +30,8 @@
     const cv = $('cv');
     const cx = cv.getContext('2d'); // 사이트가 쓰는 것과 같은 컨텍스트
     const box = $('drawBox');
-    const drawing = () => !box.hidden && box.offsetParent !== null;
+    // #drawBox 는 display: contents 라서 offsetParent/크기로는 판단 못 함 → 캔버스가 실제로 보이는지로 판단
+    const drawing = () => !box.hidden && cv.getClientRects().length > 0 && cv.getBoundingClientRect().width > 0;
 
     // ───── 툴바에 버튼 추가 ─────
     const style = document.createElement('style');
