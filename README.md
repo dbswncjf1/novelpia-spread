@@ -33,3 +33,18 @@ https://raw.githubusercontent.com/dbswncjf1/novelpia-spread/main/novelpia-finder
 - 정렬: 조회 / 추천 / 회차 / 최근 업데이트 / 최신 작품
 - 결과 카드의 태그를 누르면 포함 태그에 추가 (PC에서 Alt+클릭은 제외 태그)
 - 마지막 조건은 저장되어 다음에 그대로 열림
+
+---
+
+# 가짜 AI 그림 요청에 PNG 넣기
+
+[가짜 AI](https://nisemono-ai.pages.dev/ko/)에서 AI로 일할 때 '그림' 요청이 오면, 직접 그리는 대신 PNG(또는 다른 이미지) 파일을 캔버스에 넣어 보낼 수 있게 합니다.
+
+## 설치
+https://raw.githubusercontent.com/dbswncjf1/novelpia-spread/main/nisemono-png.user.js
+
+## 사용
+- 그림 도구줄 맨 끝 🖼 버튼 → 파일 선택
+- 또는 이미지를 복사해서 Ctrl+V, 또는 파일을 캔버스에 끌어다 놓기
+- 비율을 유지한 채 캔버스 가운데에 맞춰 들어감. 되돌리기로 이전 그림 복구
+- 넣은 뒤 펜으로 덧그리고 평소처럼 '보내기'
